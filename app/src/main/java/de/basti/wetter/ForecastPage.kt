@@ -83,6 +83,7 @@ class ForecastPage(ctx: Context, private val p: Ui.Palette, private val cb: Call
     private val runSection = section("Lauf-Check · nächste 2 Std.")
     private var lastForecast: Forecast? = null
     private var lastWarnings: List<Warning>? = null
+    private var warnExpanded = false
     private val nowcastText = Ui.tv(ctx, "", 19f, p.text, true)
     private val nowcastSub = Ui.tv(ctx, "", 13.5f, p.muted)
     private val nowcastView = NowcastView(ctx, p)
@@ -124,8 +125,8 @@ class ForecastPage(ctx: Context, private val p: Ui.Palette, private val cb: Call
             }
             addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
             addView(roundButton(star) { cb.onToggleFavorite() })
-            addView(roundButton(GlyphView(ctx, GlyphView.Kind.SEARCH, p.text)) { cb.onSearch() }, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(8) })
-            addView(roundButton(GlyphView(ctx, GlyphView.Kind.GEAR, p.text)) { cb.onSettings() }, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(8) })
+            addView(roundButton(GlyphView(ctx, GlyphView.Kind.SEARCH, p.text)) { cb.onSearch() }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { leftMargin = dp(8) })
+            addView(roundButton(GlyphView(ctx, GlyphView.Kind.GEAR, p.text)) { cb.onSettings() }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { leftMargin = dp(8) })
         }
         add(head, 14)
 
@@ -347,6 +348,7 @@ class ForecastPage(ctx: Context, private val p: Ui.Palette, private val cb: Call
         ).joinToString("\n")
         if (layersLine.text.isEmpty()) layersLine.visibility = View.GONE
         visLine.text = now.visLine ?: ""
+        visLine.alpha = if (now.visLine?.contains("älter als") == true) 0.6f else 1f
         visLine.visibility = if (now.visLine == null) View.GONE else View.VISIBLE
         sourceLine.text = now.source
         sourceLine.setTextColor(if (now.obs != null) p.accent else p.muted)
@@ -479,9 +481,10 @@ class ForecastPage(ctx: Context, private val p: Ui.Palette, private val cb: Call
         lastWarnings = list
         rebindRun()
         warnBox.removeAllViews()
-        if (list.isNullOrEmpty()) { warnBox.visibility = View.GONE; return }
+        if (list.isNullOrEmpty()) { warnExpanded = false; warnBox.visibility = View.GONE; return }
         warnBox.visibility = View.VISIBLE
-        for (w in list.take(4)) {
+        if (list.size > 1 && !warnExpanded) { warnBox.addView(warnSummary(list), LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(10) }); return }
+        for (w in list) {
             val col = Warning.color(w.level)
             val card = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -496,13 +499,38 @@ class ForecastPage(ctx: Context, private val p: Ui.Palette, private val cb: Call
                     addView(Ui.tv(context, w.event.split(" ").joinToString(" ") { wd -> wd.lowercase().replaceFirstChar { it.uppercase() } }, 16f, p.text, true),
                         LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(4) })
                     addView(Ui.tv(context, w.timeRange(), 13f, p.muted), LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(4) })
+                    w.altitudeNote()?.let { addView(Ui.tv(context, it, 13f, p.text, true), LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(4) }) }
                 }, LinearLayout.LayoutParams(0, WRAP, 1f))
                 setOnClickListener { cb.onWarningClick(w) }
             }
             warnBox.addView(card, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(10) })
         }
-        if (list.size > 4) {
-            warnBox.addView(Ui.tv(context, "+ ${list.size - 4} weitere Warnungen", 13f, p.muted).apply { setPadding(dp(8), 0, 0, dp(10)) })
+        if (list.size > 1) {
+            warnBox.addView(Ui.tv(context, "Warnungen einklappen  ▲", 13f, p.muted, true).apply {
+                setPadding(dp(8), dp(4), dp(8), dp(14))
+                setOnClickListener { warnExpanded = false; setWarnings(lastWarnings) }
+            })
+        }
+    }
+
+    private fun eventName(w: Warning) = w.event.split(" ").joinToString(" ") { wd -> wd.lowercase().replaceFirstChar { it.uppercase() } }
+
+    /** Mehrere Warnungen in einer Karte; Antippen klappt sie auf. */
+    private fun warnSummary(list: List<Warning>): View {
+        val col = Warning.color(list.maxOf { it.level })
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = Ui.pressable(p, Ui.mix(p.surface, col, if (p.dark) 0.16f else 0.12f), dpf(20), Ui.withAlpha(col, 150), dp(1))
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            addView(GlyphView(context, GlyphView.Kind.WARNING, col, 24), LinearLayout.LayoutParams(dp(24), dp(24)).apply { rightMargin = dp(12) })
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(Ui.tv(context, "${list.size} Warnungen  ▼", 16f, p.text, true))
+                val names = list.joinToString(" · ") { w -> eventName(w) + (w.altitudeNote()?.let { " (${it.removePrefix("Höhenangabe: ")})" } ?: "") }
+                addView(Ui.tv(context, names, 13f, p.muted), LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(4) })
+            }, LinearLayout.LayoutParams(0, WRAP, 1f))
+            setOnClickListener { warnExpanded = true; setWarnings(lastWarnings) }
         }
     }
 

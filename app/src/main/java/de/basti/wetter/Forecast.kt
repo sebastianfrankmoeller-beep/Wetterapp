@@ -120,7 +120,14 @@ class Day(
     val fromD2: Boolean,
     val thunder: Int,         // höchstes Gewitterrisiko des Tages
     val snowDepth: Double     // größte Schneehöhe des Tages (cm)
-)
+) {
+    /** Regen ohne den Schneeanteil (mm). Schnee: 0,7 cm entsprechen 1 mm Wasser. */
+    val rainMm: Double get() = (precip - snow / 0.7).coerceAtLeast(0.0)
+    /** Am selben Tag nennenswert Schnee und Regen. */
+    val mixed: Boolean get() = snow > 0.3 && rainMm >= 0.3 && code < 95
+    /** Flocken von vier Zeichen im Mischsymbol (1..3), 0 = nicht gemischt. */
+    val flakes: Int get() = if (!mixed) 0 else Math.round(snow / 0.7 / precip * 4).toInt().coerceIn(1, 3)
+}
 
 class Forecast(
     val place: Place,

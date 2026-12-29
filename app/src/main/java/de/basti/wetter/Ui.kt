@@ -278,6 +278,7 @@ object Ui {
             bg = bg, surface = surface,
             surfaceHi = if (glass) withAlpha(surfaceHi, 0xE0) else surfaceHi,
             accent = accent, onAccent = onAccent,
+            muted = mix(base.muted, base.text, if (glass) 0.5f else 0.25f),
             border = if (glass) (if (base.dark) 0x26FFFFFF else 0x1F000000) else base.border,
             glass = glass
         )

@@ -440,13 +440,14 @@ class MainActivity : Activity(), ForecastPage.Callbacks, SearchPanel.Callbacks {
 
     override fun onLongPressPlace(id: String) {
         val fav = Prefs.favorites(this).firstOrNull { it.id == id } ?: return
-        val options = arrayOf("Nach links schieben", "Nach rechts schieben", "Aus Favoriten entfernen")
+        val options = arrayOf("Nach links schieben", "Nach rechts schieben", "Aus Favoriten entfernen", "An den Anfang")
         AlertDialog.Builder(this, dialogTheme())
             .setTitle(fav.name)
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> Prefs.moveFavorite(this, id, -1)
                     1 -> Prefs.moveFavorite(this, id, +1)
+                    3 -> Prefs.setFavorites(this, listOf(fav) + Prefs.favorites(this).filter { it.id != id })
                     2 -> {
                         Prefs.removeFavorite(this, id)
                         if (Prefs.selected(this) == id) {

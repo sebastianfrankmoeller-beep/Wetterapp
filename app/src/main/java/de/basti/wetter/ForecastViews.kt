@@ -237,7 +237,7 @@ class DaysView(ctx: Context, private val p: Ui.Palette) : View(ctx) {
 
     private val d = resources.displayMetrics.density
     private val rowH = 58 * d
-    private val topPad = 20 * d      // Zeile für die Modellangabe über dem ersten Tag
+    private val topPad = 58 * d      // Modellangabe und Spaltenüberschrift über dem ersten Tag
     private val text = Paint(Paint.ANTI_ALIAS_FLAG)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val bar = RectF()
@@ -291,15 +291,32 @@ class DaysView(ctx: Context, private val p: Ui.Palette) : View(ctx) {
 
         val xIcon = 104 * d
         val xPrecip = 134 * d
-        val xMin = w - 176 * d
-        val barL = w - 140 * d
-        val barR = w - 52 * d
-        val xMax = w - 10 * d
+        val xMid = w - 66 * d        // Mitte der Temperaturspalte ("bis")
+        val barL = w - 118 * d
+        val barR = w - 14 * d
+        val lowColor = if (p.dark) 0xFF8FD0FF.toInt() else 0xFF1668C0.toInt()
+        val highColor = if (p.dark) 0xFFFFC36B.toInt() else 0xFFB45F00.toInt()
+
+        // Spaltenüberschrift
+        text.textAlign = Paint.Align.CENTER
+        text.typeface = Ui.TF_MEDIUM
+        text.textSize = 11 * d
+        text.color = p.muted
+        c.drawText("Temperatur", xMid, 34 * d, text)
+        text.textAlign = Paint.Align.LEFT
+        c.drawText("Niederschlag", 134 * d, 50 * d, text)
+        val parts = listOf("von (Tief) " to lowColor, "bis " to p.muted, "(Hoch)" to highColor)
+        var hx = xMid - parts.sumOf { text.measureText(it.first).toDouble() }.toFloat() / 2
+        for ((t, col) in parts) {
+            text.color = col
+            c.drawText(t, hx, 50 * d, text)
+            hx += text.measureText(t)
+        }
 
         c.save()
         c.translate(0f, topPad)
         val tags = ArrayList<Triple<String, Float, Int>>()
-        tags.add(Triple(if (days[0].fromD2) "ICON-D2 · 2 km" else "ECMWF · 9 km", -topPad / 2, p.muted))
+        tags.add(Triple(if (days[0].fromD2) "ICON-D2 · 2 km" else "ECMWF · 9 km", -topPad + 12 * d, p.muted))
         for ((i, day) in days.withIndex()) {
             val top = i * rowH
             val cy = top + rowH / 2
@@ -325,41 +342,60 @@ class DaysView(ctx: Context, private val p: Ui.Palette) : View(ctx) {
             c.drawText(f.dateShort(day.start + 3600), 16 * d, cy + 14 * d, text)
 
             // Symbol
-            WeatherIcons.draw(c, day.code, true, xIcon, cy, 34 * d, p)
+            WeatherIcons.draw(c, day.code, true, xIcon, cy, 34 * d, p, day.flakes)
             if (day.thunder >= 1) WeatherIcons.boltBadge(c, xIcon + 15 * d, cy - 12 * d, 13 * d, thunderColor(day.thunder, p), p.surface)
 
-            // Niederschlag
-            if (day.precip >= 0.3 || (!day.probMax.isNaN() && day.probMax >= 30)) {
+            // Niederschlag: Schnee in cm, Regen in mm, bei beidem untereinander
+            val lines = ArrayList<Pair<String, Int>>()
+            // Bei geringer Wahrscheinlichkeit die Menge zurückhaltend zeigen
+            val unsure = !day.probMax.isNaN() && day.probMax < 30
+            if (day.snow > 0.3) lines.add("${Fmt.mm(day.snow)} cm" to if (unsure) p.muted else p.snow)
+            if (day.mixed) lines.add("${Fmt.mm(day.rainMm)} mm" to if (unsure) p.muted else p.rain)
+            else if (day.snow <= 0.3 && day.precip >= 0.1) lines.add("${Fmt.mm(day.precip)} mm" to if (unsure) p.muted else p.rain)
+            if (lines.isNotEmpty()) {
+                val probText = if (day.probMax.isNaN()) null else "${day.probMax.roundToInt()} %"
+                val count = lines.size + if (probText == null) 0 else 1
+                var y = cy + 4 * d - (count - 1) * 7 * d
+                text.textAlign = Paint.Align.LEFT
                 text.textSize = 12 * d
                 text.typeface = Ui.TF_MEDIUM
-                val snowy = day.snow > 0.3
-                text.color = if (snowy) p.snow else p.rain
-                c.drawText(if (snowy) "${Fmt.mm(day.snow)} cm" else "${Fmt.mm(day.precip)} mm", xPrecip, cy - 2 * d, text)
-                if (!day.probMax.isNaN()) {
+                for ((t, col) in lines) {
+                    text.color = col
+                    c.drawText(t, xPrecip, y, text)
+                    y += 14 * d
+                }
+                if (probText != null) {
                     text.typeface = Ui.TF_REGULAR
                     text.textSize = 11 * d
                     text.color = p.muted
-                    c.drawText("${day.probMax.roundToInt()} %", xPrecip, cy + 13 * d, text)
+                    c.drawText(probText, xPrecip, y, text)
                 }
             }
 
-            // Min / Balken / Max
+            // Tief "bis" Hoch nebeneinander, darunter der Vergleichsbalken
             text.typeface = Ui.TF_MEDIUM
-            text.textSize = 15 * d
+            text.textSize = 16 * d
             text.textAlign = Paint.Align.RIGHT
+            text.color = lowColor
+            c.drawText(Fmt.temp(day.min), xMid - 13 * d, cy + 1 * d, text)
+            text.textAlign = Paint.Align.LEFT
+            text.color = highColor
+            c.drawText(Fmt.temp(day.max), xMid + 13 * d, cy + 1 * d, text)
+            text.typeface = Ui.TF_REGULAR
+            text.textSize = 12 * d
+            text.textAlign = Paint.Align.CENTER
             text.color = p.muted
-            c.drawText(Fmt.temp(day.min), xMin + 22 * d, cy + 5 * d, text)
-            text.color = p.text
-            c.drawText(Fmt.temp(day.max), xMax, cy + 5 * d, text)
+            c.drawText("bis", xMid, cy + 1 * d, text)
 
-            val bh = 6 * d
+            val bh = 5 * d
+            val by = cy + 13 * d
             fill.shader = null
             fill.color = p.surfaceHi
-            bar.set(barL, cy - bh / 2, barR, cy + bh / 2)
+            bar.set(barL, by - bh / 2, barR, by + bh / 2)
             c.drawRoundRect(bar, bh / 2, bh / 2, fill)
             val l = barL + ((day.min - lo) / span * (barR - barL)).toFloat()
             val r = barL + ((day.max - lo) / span * (barR - barL)).toFloat()
-            bar.set(l, cy - bh / 2, max(r, l + bh), cy + bh / 2)
+            bar.set(l, by - bh / 2, max(r, l + bh), by + bh / 2)
             fill.shader = LinearGradient(l, 0f, r, 0f, tempColor(day.min, p), tempColor(day.max, p), Shader.TileMode.CLAMP)
             c.drawRoundRect(bar, bh / 2, bh / 2, fill)
             fill.shader = null

@@ -41,12 +41,24 @@ object WeatherIcons {
 
     /** Zeichnet das Symbol zentriert in einem Quadrat der Kantenlänge [size]. */
     @Synchronized
-    fun draw(c: Canvas, code: Int, isDay: Boolean, cx: Float, cy: Float, size: Float, p: Ui.Palette) {
+    fun draw(c: Canvas, code: Int, isDay: Boolean, cx: Float, cy: Float, size: Float, p: Ui.Palette, flakes: Int = 0) {
         val s = size / 100f   // Symbole sind auf 100×100 entworfen
         val x0 = cx - 50 * s
         val y0 = cy - 50 * s
         fun X(v: Float) = x0 + v * s
         fun Y(v: Float) = y0 + v * s
+
+        if (flakes > 0) {
+            // Regen und Schnee: vier Zeichen, Anzahl der Flocken nach Schneeanteil
+            cloud(c, X(50f), Y(40f), 0.85f * s, p.cloud, p)
+            val snowAt = when (flakes) { 1 -> setOf(2); 2 -> setOf(1, 3); else -> setOf(0, 1, 3) }
+            for (i in 0 until 4) {
+                val x = X(23f + i * 18f)
+                val y = Y(if (i % 2 == 1) 82f else 74f)
+                if (i in snowAt) flake(c, x, y, 8 * s, p.snow) else drops(c, x, y, s, 1, 15f, p.rain)
+            }
+            return
+        }
 
         when (kind(code)) {
             Kind.CLEAR -> if (isDay) sun(c, X(50f), Y(50f), 21 * s, p) else moon(c, X(50f), Y(50f), 26 * s, p)

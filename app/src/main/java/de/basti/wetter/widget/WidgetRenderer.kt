@@ -329,7 +329,7 @@ object WidgetRenderer {
             text.textSize = 13 * d
             text.color = p.text
             c.drawText(f.dayLabel(day, i), x, base, text)
-            WeatherIcons.draw(c, day.code, true, x + 80 * d, cy, 22 * d, p)
+            WeatherIcons.draw(c, day.code, true, x + 80 * d, cy, 22 * d, p, day.flakes)
 
             // Rechts: "Tief / Hoch" – Hoch hell und leicht in Temperaturfarbe getönt
             text.textAlign = Paint.Align.RIGHT
@@ -350,13 +350,17 @@ object WidgetRenderer {
             // Mitte: Niederschlag (Regen in mm bzw. Schnee in cm) mit Wahrscheinlichkeit
             val px = x + 100 * d
             val room = tempLeft - px - 10 * d
-            if (room > 34 * d && (day.precip >= 0.2 || (!day.probMax.isNaN() && day.probMax >= 30))) {
+            if (room > 34 * d && (day.precip >= 0.1 || day.snow > 0.3)) {
                 val snowy = day.snow > 0.3
                 text.textAlign = Paint.Align.LEFT
                 text.textSize = 12 * d
                 text.typeface = medium
                 text.color = if (snowy) p.snow else p.rain
-                val amount = if (snowy) "${Fmt.mm(day.snow)} cm" else "${Fmt.mm(day.precip)} mm"
+                var amount = if (snowy) "${Fmt.mm(day.snow)} cm" else "${Fmt.mm(day.precip)} mm"
+                if (day.mixed) {
+                    val both = "$amount + ${Fmt.mm(day.rainMm)} mm"
+                    if (text.measureText(both) <= room) amount = both
+                }
                 c.drawText(amount, px, base, text)
                 val aw = text.measureText(amount)
                 if (!day.probMax.isNaN() && room - aw > 40 * d) {

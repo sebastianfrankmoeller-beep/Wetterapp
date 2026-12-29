@@ -387,7 +387,8 @@ fun Forecast.current(): Current? {
         }
         if (fog.visM < 10000 || fog.likely) {
             visLine = "Sicht ${Fog.dist(fog.visM)}" + (if (fog.label.isNotEmpty()) " · ${fog.label}" else "") +
-                " · gemessen ${hhmm(fog.visT)}" + (if (fog.likely) " · örtlich dichter Nebel möglich" else "")
+                " · gemessen ${hhmm(fog.visT)}" +
+                (if (nowSec - fog.visT > 75 * 60) " (älter als 1 Std.)" else "") + (if (fog.likely) " · örtlich dichter Nebel möglich" else "")
         }
     }
 

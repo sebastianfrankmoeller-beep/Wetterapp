@@ -21,6 +21,12 @@ class Warning(
 ) {
     val isThunder: Boolean get() = event.contains("GEWITTER", ignoreCase = true)
 
+    /** "Höhenangabe: oberhalb 600 m", wenn der DWD-Text eine Höhenlage nennt. */
+    fun altitudeNote(): String? {
+        val m = Regex("(?:oberhalb(?: von)?|(?:Lagen|Höhen) (?:über|ab))\\s+(\\d{3,4})\\s*m\\b", RegexOption.IGNORE_CASE).find(description)
+        return m?.let { "Höhenangabe: oberhalb ${it.groupValues[1]} m" }
+    }
+
     /** "heute 18:00 – 22:00" bzw. mit Wochentag, in Ortszeit des Handys. */
     fun timeRange(): String {
         fun fmt(t: Long, withDay: Boolean): String {
