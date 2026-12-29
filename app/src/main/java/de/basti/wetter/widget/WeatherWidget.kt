@@ -94,7 +94,8 @@ class WeatherWidget : AppWidgetProvider() {
                     val r = FloatArray(1)
                     if (prev != null) android.location.Location.distanceBetween(prev.lat, prev.lon, l.latitude, l.longitude, r)
                     if (prev == null || r[0] > 2000) {
-                        place = Place(if (prev == null) "Mein Standort" else prev.name, prev?.region ?: "", l.latitude, l.longitude)
+                        val (n, reg) = Locator.lookup(ctx, l.latitude, l.longitude)
+                        place = Place(n, reg, l.latitude, l.longitude)
                         Prefs.setLastLocation(ctx, place)
                     }
                 }

@@ -48,7 +48,8 @@ object WarnCheck {
                 val r = FloatArray(1)
                 if (loc != null) android.location.Location.distanceBetween(loc.lat, loc.lon, l.latitude, l.longitude, r)
                 if (loc == null || r[0] > 2000) {
-                    loc = Place(if (loc == null) "Mein Standort" else loc.name, loc?.region ?: "", l.latitude, l.longitude)
+                    val (n, reg) = Locator.lookup(ctx, l.latitude, l.longitude)
+                    loc = Place(n, reg, l.latitude, l.longitude)
                     Prefs.setLastLocation(ctx, loc)
                 }
             }

@@ -96,21 +96,27 @@ object Locator {
     fun name(ctx: Context, lat: Double, lon: Double, done: (String, String) -> Unit) {
         val main = Handler(Looper.getMainLooper())
         io.execute {
-            var name = "Mein Standort"
-            var region = ""
-            try {
-                if (Geocoder.isPresent()) {
-                    @Suppress("DEPRECATION")
-                    val a = Geocoder(ctx, Locale.GERMANY).getFromLocation(lat, lon, 1)?.firstOrNull()
-                    if (a != null) {
-                        name = a.locality ?: a.subAdminArea ?: a.adminArea ?: name
-                        region = listOfNotNull(a.subLocality?.takeIf { it != name }, a.adminArea?.takeIf { it != name })
-                            .firstOrNull() ?: ""
-                    }
-                }
-            } catch (_: Exception) {
-            }
+            val (name, region) = lookup(ctx, lat, lon)
             main.post { done(name, region) }
         }
+    }
+
+    /** Wie [name], aber direkt – nur aus Hintergrund-Threads aufrufen. "Mein Standort", wenn nichts gefunden wird. */
+    fun lookup(ctx: Context, lat: Double, lon: Double): Pair<String, String> {
+        var name = "Mein Standort"
+        var region = ""
+        try {
+            if (Geocoder.isPresent()) {
+                @Suppress("DEPRECATION")
+                val a = Geocoder(ctx, Locale.GERMANY).getFromLocation(lat, lon, 1)?.firstOrNull()
+                if (a != null) {
+                    name = a.locality ?: a.subAdminArea ?: a.adminArea ?: name
+                    region = listOfNotNull(a.subLocality?.takeIf { it != name }, a.adminArea?.takeIf { it != name })
+                        .firstOrNull() ?: ""
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return name to region
     }
 }

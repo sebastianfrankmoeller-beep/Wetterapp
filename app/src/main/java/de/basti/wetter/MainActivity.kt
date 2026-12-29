@@ -284,15 +284,14 @@ class MainActivity : Activity(), ForecastPage.Callbacks, SearchPanel.Callbacks {
                 updateHeader(provisional)
                 load(provisional, Prefs.CURRENT, moved || force)
             }
-            if (moved || prev?.name == "Mein Standort") {
-                Locator.name(this, loc.latitude, loc.longitude) { name, region ->
-                    val named = provisional.copy(name = name, region = region)
-                    Prefs.setLastLocation(this, named)
-                    if (Prefs.selected(this) == Prefs.CURRENT) {
-                        refreshPills()
-                        updateHeader(named)
-                    }
-                }
+            // Name immer neu bestimmen: die Koordinaten können sich im Hintergrund geändert haben
+            Locator.name(this, loc.latitude, loc.longitude) { name, region ->
+                // Keine Antwort und kaum bewegt → bisherigen Namen behalten
+                if (name == "Mein Standort" && !moved) return@name
+                val named = provisional.copy(name = name, region = region)
+                Prefs.setLastLocation(this, named)
+                refreshPills()
+                if (Prefs.selected(this) == Prefs.CURRENT) updateHeader(named)
             }
         }
     }
