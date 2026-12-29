@@ -289,7 +289,7 @@ class ForecastPage(ctx: Context, private val p: Ui.Palette, private val cb: Call
                 if (it.isLocation) addView(GlyphView(context, GlyphView.Kind.PIN, fg, 16), LinearLayout.LayoutParams(dp(16), dp(16)).apply { rightMargin = dp(6) })
                 addView(Ui.tv(context, it.label, 14f, fg, true).apply { maxLines = 1 })
                 setOnClickListener { _ -> cb.onSelectPlace(it.id) }
-                if (!it.isLocation) setOnLongClickListener { _ -> cb.onLongPressPlace(it.id); true }
+                setOnLongClickListener { _ -> cb.onLongPressPlace(it.id); true }
             }
             pills.addView(pill, LinearLayout.LayoutParams(WRAP, WRAP).apply { if (i > 0) leftMargin = dp(8) })
         }

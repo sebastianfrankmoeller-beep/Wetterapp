@@ -439,26 +439,45 @@ class MainActivity : Activity(), ForecastPage.Callbacks, SearchPanel.Callbacks {
     }
 
     override fun onLongPressPlace(id: String) {
-        val fav = Prefs.favorites(this).firstOrNull { it.id == id } ?: return
-        val options = arrayOf("Nach links schieben", "Nach rechts schieben", "Aus Favoriten entfernen", "An den Anfang")
+        if (id == Prefs.CURRENT) {
+            AlertDialog.Builder(this, dialogTheme())
+                .setTitle("Dein Standort")
+                .setMessage("Das ist der Ort, an dem du gerade bist. Er lässt sich nicht löschen.")
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
+        val fav = Prefs.favorites(this).firstOrNull { it.id == id }
+        val place = fav ?: Prefs.tempPlace(this)?.takeIf { it.id == id } ?: return
+        val options = if (fav != null) arrayOf("Löschen", "An den Anfang", "Nach links schieben", "Nach rechts schieben")
+            else arrayOf("Löschen", "Als Favorit speichern")
         AlertDialog.Builder(this, dialogTheme())
-            .setTitle(fav.name)
+            .setTitle(place.name)
             .setItems(options) { _, which ->
-                when (which) {
-                    0 -> Prefs.moveFavorite(this, id, -1)
-                    1 -> Prefs.moveFavorite(this, id, +1)
-                    3 -> Prefs.setFavorites(this, listOf(fav) + Prefs.favorites(this).filter { it.id != id })
-                    2 -> {
-                        Prefs.removeFavorite(this, id)
-                        if (Prefs.selected(this) == id) {
-                            Prefs.setTempPlace(this, fav)
-                        }
-                    }
+                when {
+                    which == 0 -> deletePlace(id)
+                    fav == null -> Prefs.addFavorite(this, place)
+                    which == 1 -> Prefs.setFavorites(this, listOf(fav) + Prefs.favorites(this).filter { it.id != id })
+                    which == 2 -> Prefs.moveFavorite(this, id, -1)
+                    else -> Prefs.moveFavorite(this, id, +1)
                 }
                 refreshPills()
                 updateHeader(currentPlace())
+                WeatherWidget.updateAll(this)
             }
             .show()
+    }
+
+    /** Ort ganz aus der Leiste nehmen; war er gewählt, wird wieder der Standort gezeigt. */
+    private fun deletePlace(id: String) {
+        val wasSelected = Prefs.selected(this) == id
+        Prefs.removeFavorite(this, id)
+        if (Prefs.tempPlace(this)?.id == id) Prefs.setTempPlace(this, null)
+        if (wasSelected) {
+            Prefs.setSelected(this, Prefs.CURRENT)
+            shown = null
+            showSelected(refreshLocation = true)
+        }
     }
 
     override fun onToggleFavorite() {
